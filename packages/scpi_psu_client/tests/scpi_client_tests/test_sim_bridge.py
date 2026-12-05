@@ -8,7 +8,7 @@ from .matrix import SIM_YAML
 from .sim_bridge import PyVisaSimTcpBridge
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_unexpected_simulator_error_is_reported_at_teardown() -> None:
     def broken_hook(command: str) -> None:
         raise ValueError("broken simulator fixture")

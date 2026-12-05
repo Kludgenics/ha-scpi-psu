@@ -40,7 +40,7 @@ async def _write_chunked(
             await asyncio.sleep(0)
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_sim_exhaustive_owon_command_coverage() -> None:
     """Exercise every OWON SCPI command against pyvisa-sim with zero simulator errors."""
     bridge = PyVisaSimTcpBridge("ASRL6::INSTR", SIM_YAML)
@@ -104,7 +104,7 @@ async def test_sim_exhaustive_owon_command_coverage() -> None:
     assert expected.issubset(observed)
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_sim_exhaustive_standard_multichannel_command_coverage() -> None:
     """Exercise every Standard SCPI multi-channel command against pyvisa-sim."""
     bridge = PyVisaSimTcpBridge("ASRL3::INSTR", SIM_YAML)
@@ -178,7 +178,7 @@ async def test_sim_exhaustive_standard_multichannel_command_coverage() -> None:
     )
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_sim_tcp_fragmented_reads_and_crlf() -> None:
     """Verify serialx StreamReader handles byte-chunked TCP frames and CRLF endings."""
     bridge: PyVisaSimTcpBridge
@@ -212,7 +212,7 @@ async def test_sim_tcp_fragmented_reads_and_crlf() -> None:
     assert bridge.error_commands == []
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_sim_tcp_hang_timeout_and_reconnect_recovery() -> None:
     """A stalled TCP reply times out cleanly and recovers via *IDN? on reconnect."""
     bridge: PyVisaSimTcpBridge
@@ -247,7 +247,7 @@ async def test_sim_tcp_hang_timeout_and_reconnect_recovery() -> None:
     assert bridge.error_commands == []
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_sim_tcp_mid_frame_drop_and_stale_banner_recovery() -> None:
     """Mid-frame TCP EOF and stale pre-reply noise recover cleanly on reconnect."""
     bridge: PyVisaSimTcpBridge
@@ -292,7 +292,7 @@ async def test_sim_tcp_mid_frame_drop_and_stale_banner_recovery() -> None:
     assert bridge.error_commands == []
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_sim_tcp_fuzz_transport_chaos() -> None:
     """Seeded fuzz test exercising chunked reads, CRLF, stalls, drops, and bad frames."""
     rng = random.Random(2026)
