@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
     ("version", "accepted"),
     [
         ("v1.2.3", True),
-        ("1.2.3", True),
+        ("1.2.3", False),
         ("v1.2.3$(touch injected)", False),
         ("v1.2.3; touch injected", False),
     ],

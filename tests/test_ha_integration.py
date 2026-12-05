@@ -67,7 +67,12 @@ def test_scanner_does_not_publish_credentialed_uris(hass: HomeAssistant) -> None
 
 async def test_existing_credentialed_unique_id_is_migrated(hass: HomeAssistant) -> None:
     url = "esphome://host?password=secret"
-    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SERIAL_PORT: url}, unique_id=f"serialx_{url}")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_SERIAL_PORT: url},
+        options={CONF_SERIAL_PORT: "socket://new-host:1234"},
+        unique_id=f"serialx_{url}",
+    )
     entry.add_to_hass(hass)
     coordinator = MagicMock()
     coordinator.async_config_entry_first_refresh = AsyncMock(side_effect=RuntimeError("test"))

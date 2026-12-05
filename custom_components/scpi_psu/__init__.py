@@ -15,7 +15,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_SERIAL_PORT, DOMAIN, merged_entry_config, serial_port_unique_id
+from .const import DOMAIN, serial_port_unique_id
 from .coordinator import ScpiPsuCoordinator
 
 PLATFORMS: list[Platform] = [
@@ -60,9 +60,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up SCPI Power Supply from a config entry."""
-    serial_url = merged_entry_config(entry).get(CONF_SERIAL_PORT)
-    if serial_url and entry.unique_id == f"serialx_{serial_url}":
-        safe_unique_id = serial_port_unique_id(serial_url)
+    if entry.unique_id and entry.unique_id.startswith("serialx_"):
+        original_url = entry.unique_id.removeprefix("serialx_")
+        safe_unique_id = serial_port_unique_id(original_url)
         if safe_unique_id != entry.unique_id:
             hass.config_entries.async_update_entry(entry, unique_id=safe_unique_id)
     coordinator = ScpiPsuCoordinator(hass, entry)

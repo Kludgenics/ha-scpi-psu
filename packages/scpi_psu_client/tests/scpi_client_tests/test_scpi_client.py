@@ -117,6 +117,11 @@ async def test_oversized_response_invalidates_transport() -> None:
         assert not client.is_connected
         writer.close.assert_called_once()
 
+    client = ScpiPsuClient("socket://bridge:4001", command_delay=0, write_delay=0)
+    with mock_serial_responder(lambda cmd: "A" * 1025):
+        assert await client.query("*IDN?") is None
+        assert not client.is_connected
+
 
 async def test_oversized_error_reply_is_not_exposed_as_a_state() -> None:
     client = ScpiPsuClient("socket://bridge:4001", command_delay=0, write_delay=0)

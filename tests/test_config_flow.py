@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -30,13 +31,15 @@ from custom_components.scpi_psu.scpi_psu_client.models import PsuIdentity
 
 def test_clamps_reject_nonfinite_values() -> None:
     for value in (float("nan"), float("inf"), float("-inf")):
-        assert _clean_optional_float(value) is None
+        with pytest.raises(ValueError, match="finite"):
+            _clean_optional_float(value)
 
 
 def test_sensitive_serial_urls_are_hashed_in_unique_ids() -> None:
     url = "esphome://host?noise_psk=private-key"
     assert "private-key" not in serial_port_unique_id(url)
     assert serial_port_unique_id(url) == serial_port_unique_id(url)
+    assert serial_port_unique_id(url) == serial_port_unique_id("esphome://host?noise_psk=rotated")
     assert serial_port_unique_id("socket://host:1234") == "serialx_socket://host:1234"
 
 

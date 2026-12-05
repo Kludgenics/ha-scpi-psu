@@ -38,6 +38,7 @@ from .query_planner import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+MAX_RESPONSE_BYTES = 1024
 
 
 class _MalformedCompoundReply(Exception):
@@ -222,6 +223,8 @@ class ScpiPsuClient:
                 await self._writer.drain()
                 for _ in range(32):
                     raw = await self._reader.readline()
+                    if len(raw) > MAX_RESPONSE_BYTES:
+                        return False
                     if not raw:
                         return False
                     line = raw.decode("utf-8", errors="ignore").strip()
@@ -263,17 +266,18 @@ class ScpiPsuClient:
                 return ""
 
             raw_line = b""
-            for _ in range(16):
-                raw = await asyncio.wait_for(self._reader.readline(), timeout=self.read_timeout)
-                if not raw:
+            async with asyncio.timeout(self.read_timeout):
+                for _ in range(16):
+                    raw = await self._reader.readline()
+                    if not raw or len(raw) > MAX_RESPONSE_BYTES:
+                        await self._invalidate_session_unlocked()
+                        return None
+                    if raw.strip():
+                        raw_line = raw
+                        break
+                else:
                     await self._invalidate_session_unlocked()
                     return None
-                if raw.strip():
-                    raw_line = raw
-                    break
-            else:
-                await self._invalidate_session_unlocked()
-                return None
 
             line = raw_line.decode("utf-8", errors="ignore").strip()
             if identity_query:
@@ -475,7 +479,7 @@ class ScpiPsuClient:
     async def _set_and_verify_float(
         self, set_cmd: str, get_cmd: str, fallback: float, channel: int | None = None
     ) -> float:
-        if not math.isfinite(fallback) or fallback < 0:
+        if not math.isfinite(fallback) or fallback < 0 or len(set_cmd) > 64:
             raise ValueError("Setpoint must be finite and nonnegative")
         restore = channel is not None and channel != 1
         async with self._lock, self._restore_primary_channel_unlocked(restore=restore):
@@ -558,9 +562,7 @@ class ScpiPsuClient:
                 r'(?:[+-]?\d+\s*,\s*(?:"[^"\r\n]*"|[^,\r\n]+)|0[xX][0-9a-fA-F]+)', err
             ):
                 return err
-            _LOGGER.warning(
-                "Unexpected reply to SYST:ERR?; discarding unsynchronized session: %r", err
-            )
+            _LOGGER.warning("Unexpected reply to SYST:ERR?; discarding unsynchronized session")
             await self._invalidate_session_unlocked()
             return None
 

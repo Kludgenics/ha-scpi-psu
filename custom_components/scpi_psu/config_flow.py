@@ -144,11 +144,10 @@ def _clean_optional_float(val: Any) -> float | None:
     """Convert optional selector value to positive float or None."""
     if val in (None, "", 0, 0.0):
         return None
-    try:
-        f = float(val)
-        return f if math.isfinite(f) and f > 0 else None
-    except TypeError, ValueError:
-        return None
+    f = float(val)
+    if not math.isfinite(f) or f < 0:
+        raise ValueError("Safety clamp must be finite and nonnegative")
+    return f
 
 
 class ScpiPsuConfigFlow(ConfigFlow, domain=DOMAIN):
