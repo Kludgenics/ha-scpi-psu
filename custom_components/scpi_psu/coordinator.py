@@ -206,8 +206,8 @@ class ScpiPsuCoordinator(DataUpdateCoordinator[ScpiPsuData]):
         if value is None:
             return None
         result = float(value)
-        if not math.isfinite(result):
-            raise ValueError("Configured safety clamp must be finite")
+        if not math.isfinite(result) or result < 0:
+            raise ValueError("Configured safety clamp must be finite and nonnegative")
         return result
 
     @staticmethod

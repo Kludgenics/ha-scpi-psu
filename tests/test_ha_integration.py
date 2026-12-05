@@ -65,6 +65,16 @@ def test_scanner_does_not_publish_credentialed_uris(hass: HomeAssistant) -> None
     assert not _scan_remote_serial_ports(hass)
 
 
+def test_invalid_stored_safety_clamp_is_rejected(hass: HomeAssistant) -> None:
+    for value in (-1.0, float("nan")):
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={CONF_SERIAL_PORT: "socket://host:1234", CONF_MAX_VOLTAGE_CLAMP: value},
+        )
+        with pytest.raises(ValueError, match="finite and nonnegative"):
+            ScpiPsuCoordinator(hass, entry)
+
+
 async def test_existing_credentialed_unique_id_is_migrated(hass: HomeAssistant) -> None:
     url = "esphome://host?password=secret"
     entry = MockConfigEntry(
