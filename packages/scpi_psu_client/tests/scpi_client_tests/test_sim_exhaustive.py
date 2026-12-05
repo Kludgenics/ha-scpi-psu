@@ -116,6 +116,7 @@ async def test_sim_exhaustive_standard_multichannel_command_coverage() -> None:
         assert ident.channels == 3
 
         all_snaps = await client.poll_all_channels()
+        assert all_snaps is not None
         assert set(all_snaps) == {1, 2, 3}
         assert all_snaps[1] is not None and all_snaps[1].voltage == 24.0
 
@@ -126,6 +127,7 @@ async def test_sim_exhaustive_standard_multichannel_command_coverage() -> None:
                 3: {FIELD_OUTPUT_ENABLED},
             }
         )
+        assert partial_snaps is not None
         assert partial_snaps[1] is not None and partial_snaps[1].ovp_tripped is False
         assert partial_snaps[2] is not None and partial_snaps[2].current == 1.5
         assert partial_snaps[3] is not None and partial_snaps[3].output_enabled is True
@@ -198,6 +200,7 @@ async def test_sim_tcp_fragmented_reads_and_crlf() -> None:
         assert ident.model == "DP832"
 
         snaps = await client.poll_all_channels()
+        assert snaps is not None
         assert snaps[1] is not None and snaps[1].voltage == 24.0
         assert snaps[2] is not None and snaps[2].output_enabled is True
         assert snaps[3] is not None and snaps[3].output_enabled is True

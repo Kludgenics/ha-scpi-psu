@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Collection
 from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
@@ -194,6 +195,7 @@ def parse_strict_float(token: str | None) -> float | None:
     if not s:
         return None
     try:
-        return float(s)
+        value = float(s)
+        return value if math.isfinite(value) else None
     except ValueError:
         return None

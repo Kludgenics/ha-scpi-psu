@@ -37,14 +37,17 @@ ignore = [
     "E402",
 ]
 
-[tool.mypy]
-python_version = "3.14"
-explicit_package_bases = true
-ignore_missing_imports = true
-check_untyped_defs = true
-disallow_incomplete_defs = true
-warn_redundant_casts = true
-warn_unused_ignores = false
+[tool.ty.environment]
+extra-paths = ["packages/scpi_psu_client/tests"]
+
+# Home Assistant entity base classes use mutable annotations for properties that
+# integrations implement as read-only properties and narrowed descriptions.
+[[tool.ty.overrides]]
+include = ["custom_components/scpi_psu/**"]
+
+[tool.ty.overrides.rules]
+incompatible-mutable-override = "ignore"
+incompatible-property-override = "ignore"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

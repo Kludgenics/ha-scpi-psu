@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass, field
@@ -202,7 +203,12 @@ class ScpiPsuCoordinator(DataUpdateCoordinator[ScpiPsuData]):
 
     @staticmethod
     def _optional_float(value: Any) -> float | None:
-        return float(value) if value is not None else None
+        if value is None:
+            return None
+        result = float(value)
+        if not math.isfinite(result) or result < 0:
+            raise ValueError("Configured safety clamp must be finite and nonnegative")
+        return result
 
     @staticmethod
     def _effective_limit(hw_max: float, clamp: float | None) -> float:
@@ -334,6 +340,8 @@ class ScpiPsuCoordinator(DataUpdateCoordinator[ScpiPsuData]):
         self.async_set_updated_data(self._state)
 
     def _clamp_value(self, value: float, ceiling: float, label: str, unit: str) -> float:
+        if not math.isfinite(value):
+            raise ValueError(f"{label} must be finite")
         if value > ceiling:
             _LOGGER.error(
                 "SAFETY CLAMP: Requested %s %.3f%s exceeds %.2f%s limit! Clamping to %.2f%s.",

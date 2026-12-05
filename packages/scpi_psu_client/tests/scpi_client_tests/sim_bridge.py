@@ -37,7 +37,8 @@ class PyVisaSimTcpBridge:
         """Start TCP server on an ephemeral loopback port and return socket:// URL."""
         sim_spec = f"{self.sim_yaml_path}@sim" if self.sim_yaml_path else "@sim"
         self._rm = pyvisa.ResourceManager(sim_spec)
-        self._inst = self._rm.open_resource(self.resource_name)
+        inst: Any = self._rm.open_resource(self.resource_name)
+        self._inst = inst
         self._inst.read_termination = "\n"
         self._inst.write_termination = "\n"
 

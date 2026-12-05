@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -41,7 +41,7 @@ async def _setup_sim_entry(
     entry_id: str,
     *,
     custom_query_hook: Any = None,
-) -> AsyncIterator[tuple[MockConfigEntry, ScpiPsuCoordinator]]:
+) -> AsyncGenerator[tuple[MockConfigEntry, ScpiPsuCoordinator]]:
     bridge = PyVisaSimTcpBridge(resource_id, SIM_YAML, custom_query_hook=custom_query_hook)
     socket_url = await bridge.start()
     entry = MockConfigEntry(

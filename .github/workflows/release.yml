@@ -17,18 +17,19 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
     name: Validate Prior to Release
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Hassfest
-        uses: home-assistant/actions/hassfest@master
+        uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
       - name: HACS
-        uses: hacs/action@main
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:
           category: integration
           ignore: brands
@@ -36,27 +37,47 @@ jobs:
   release:
     name: Publish Stable Release
     needs: validate
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+
+      - name: Validate release version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Version must be a stable semantic version, such as v1.2.3' >&2
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_VERSION"; then
+            echo 'Release tag already exists' >&2
+            exit 1
+          fi
 
       - name: Build integration
         run: python scripts/build_integration.py
 
       - name: Update Manifest Version and Commit
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          CLEAN_VER="${{ inputs.version }}"
+          CLEAN_VER="$RELEASE_VERSION"
           CLEAN_VER="${CLEAN_VER#v}"
+          export CLEAN_VER
           echo "Updating manifest.json version to $CLEAN_VER"
-          python3 -c "import json; p='custom_components/scpi_psu/manifest.json'; d=json.load(open(p)); d['version']='$CLEAN_VER'; json.dump(d, open(p,'w'), indent=2); open(p,'a').write('\n')"
+          python3 -c "import json, os; p='custom_components/scpi_psu/manifest.json'; d=json.load(open(p)); d['version']=os.environ['CLEAN_VER']; json.dump(d, open(p,'w'), indent=2); open(p,'a').write('\n')"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add custom_components/scpi_psu/manifest.json custom_components/scpi_psu/scpi_psu_client
-          git commit -m "chore(release): bump manifest version to $CLEAN_VER" || echo "No changes to commit"
-          git push origin main
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): bump manifest version to $CLEAN_VER"
+            git push origin HEAD:main
+          fi
 
       - name: Create Git Tag and GitHub Release
         env:
@@ -67,8 +88,8 @@ jobs:
         run: |
           TITLE="${REL_TITLE:-$TAG_NAME}"
           NOTES="${REL_NOTES:-Release $TAG_NAME}"
-          git tag -f "$TAG_NAME"
-          git push origin -f "$TAG_NAME"
+          git tag "$TAG_NAME"
+          git push origin "$TAG_NAME"
           gh release create "$TAG_NAME" \
             --title "$TITLE" \
             --notes "$NOTES"

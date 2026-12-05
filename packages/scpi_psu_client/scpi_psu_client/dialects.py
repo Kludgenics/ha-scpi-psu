@@ -153,7 +153,7 @@ class OwonScpiProfile(ScpiProfile):
 
         code: int | None = None
         if len(tokens) >= 7:
-            with contextlib.suppress(ValueError):
+            with contextlib.suppress(ValueError, OverflowError):
                 code = int(float(tokens[6]))
 
         status_text = (

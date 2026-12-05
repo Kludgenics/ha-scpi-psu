@@ -84,6 +84,65 @@ def test_parse_strict_float() -> None:
     assert parse_strict_float("") is None
     assert parse_strict_float("   \t\n  ") is None
     assert parse_strict_float("invalid") is None
+    for raw in ("nan", "inf", "-inf", "1e999"):
+        assert parse_strict_float(raw) is None
+
+
+@pytest.mark.parametrize(
+    "method", ["set_voltage", "set_current", "set_voltage_limit", "set_current_limit"]
+)
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), -1.0])
+async def test_nonfinite_setpoint_is_rejected_before_connecting(method: str, value: float) -> None:
+    client = ScpiPsuClient("socket://127.0.0.1:1")
+    with patch.object(client, "_ensure_connected_unlocked", new_callable=AsyncMock) as connect:
+        with pytest.raises(ValueError, match="nonnegative"):
+            await getattr(client, method)(value)
+        connect.assert_not_awaited()
+
+
+async def test_oversized_response_invalidates_transport() -> None:
+    client = ScpiPsuClient("socket://bridge:4001", command_delay=0, write_delay=0)
+    reader = AsyncMock(spec=asyncio.StreamReader)
+    reader.readline.side_effect = ValueError("line too long")
+    writer = MagicMock()
+    writer.is_closing.return_value = False
+    writer.drain = AsyncMock()
+    writer.wait_closed = AsyncMock()
+    with patch(
+        "scpi_psu_client.client.open_serial_connection",
+        new_callable=AsyncMock,
+        return_value=(reader, writer),
+    ):
+        assert await client.query("*IDN?") is None
+        assert not client.is_connected
+        writer.close.assert_called_once()
+
+    client = ScpiPsuClient("socket://bridge:4001", command_delay=0, write_delay=0)
+    with mock_serial_responder(lambda cmd: "A" * 1025):
+        assert await client.query("*IDN?") is None
+        assert not client.is_connected
+
+
+async def test_oversized_error_reply_is_not_exposed_as_a_state() -> None:
+    client = ScpiPsuClient("socket://bridge:4001", command_delay=0, write_delay=0)
+    with mock_serial_responder(lambda cmd: '0,"' + "x" * 256 + '"'):
+        assert await client.get_system_error() is None
+        assert not client.is_connected
+
+
+async def test_connection_errors_do_not_log_or_expose_uri_secrets(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    secret = "very-secret-password"
+    uri = f"esphome://host?password={secret}"
+    client = ScpiPsuClient(uri, command_delay=0, write_delay=0)
+    with (
+        patch("scpi_psu_client.client.open_serial_connection", side_effect=OSError(uri)),
+        pytest.raises(ConnectionError) as error,
+    ):
+        await client.set_voltage(1.0)
+    assert secret not in str(error.value)
+    assert secret not in caplog.text
 
 
 def test_owon_profile_commands_and_parsing() -> None:
@@ -94,6 +153,7 @@ def test_owon_profile_commands_and_parsing() -> None:
     assert profile.format_set_current_limit(3.2) == "CURR:LIM 3.200"
     assert profile.format_set_output(True) == "OUTP ON"
     assert profile.format_set_output(False) == "OUTP OFF"
+    assert profile.parse_composite_telemetry("1, 1, 1, 0, 0, 0, 1e999") is not None
 
     # Valid status codes: 0 (Standby), 1 (CV), 2 (CC), 3 (Fault), 99 (Other/Active)
     snap0 = profile.parse_composite_telemetry("0.000, 0.000, 0.000, OFF, OFF, OFF, 0")

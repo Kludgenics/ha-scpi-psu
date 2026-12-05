@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 
@@ -37,6 +38,7 @@ from .query_planner import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+MAX_RESPONSE_BYTES = 1024
 
 
 class _MalformedCompoundReply(Exception):
@@ -127,7 +129,7 @@ class ScpiPsuClient:
                 self._writer.close()
                 await asyncio.wait_for(self._writer.wait_closed(), timeout=1.5)
             except (OSError, SerialException, TimeoutError) as err:
-                _LOGGER.debug("Error while closing transport to %s: %s", self.serial_url, err)
+                _LOGGER.debug("Error while closing transport: %s", type(err).__name__)
             self._writer = None
             self._reader = None
 
@@ -173,7 +175,7 @@ class ScpiPsuClient:
                 ),
                 timeout=3.5,
             )
-            _LOGGER.info("Connected to SCPI PSU at %s", self.serial_url)
+            _LOGGER.info("Connected to SCPI PSU")
             if self.write_delay > 0:
                 await asyncio.sleep(self.write_delay)
             self._flush_rx_unlocked()
@@ -186,8 +188,8 @@ class ScpiPsuClient:
         except asyncio.CancelledError:
             await self._close_transport_unlocked()
             raise
-        except (OSError, SerialException, TimeoutError) as err:
-            _LOGGER.debug("serialx connect to %s failed: %s", self.serial_url, err)
+        except (OSError, SerialException, TimeoutError, ValueError) as err:
+            _LOGGER.debug("serialx connection failed: %s", type(err).__name__)
             await self._close_transport_unlocked()
             return False
 
@@ -221,6 +223,8 @@ class ScpiPsuClient:
                 await self._writer.drain()
                 for _ in range(32):
                     raw = await self._reader.readline()
+                    if len(raw) > MAX_RESPONSE_BYTES:
+                        return False
                     if not raw:
                         return False
                     line = raw.decode("utf-8", errors="ignore").strip()
@@ -230,7 +234,7 @@ class ScpiPsuClient:
                         self._pending_identity_replies -= 1
                         if self._pending_identity_replies == 0:
                             return True
-        except (OSError, SerialException, TimeoutError):
+        except (OSError, SerialException, TimeoutError, ValueError):
             return False
         return False
 
@@ -262,17 +266,18 @@ class ScpiPsuClient:
                 return ""
 
             raw_line = b""
-            for _ in range(16):
-                raw = await asyncio.wait_for(self._reader.readline(), timeout=self.read_timeout)
-                if not raw:
+            async with asyncio.timeout(self.read_timeout):
+                for _ in range(16):
+                    raw = await self._reader.readline()
+                    if not raw or len(raw) > MAX_RESPONSE_BYTES:
+                        await self._invalidate_session_unlocked()
+                        return None
+                    if raw.strip():
+                        raw_line = raw
+                        break
+                else:
                     await self._invalidate_session_unlocked()
                     return None
-                if raw.strip():
-                    raw_line = raw
-                    break
-            else:
-                await self._invalidate_session_unlocked()
-                return None
 
             line = raw_line.decode("utf-8", errors="ignore").strip()
             if identity_query:
@@ -291,8 +296,8 @@ class ScpiPsuClient:
         except asyncio.CancelledError:
             await self._invalidate_session_unlocked()
             raise
-        except (OSError, SerialException) as err:
-            _LOGGER.warning("serialx transport error on '%s': %s", cmd, err)
+        except (OSError, SerialException, ValueError) as err:
+            _LOGGER.warning("serialx transport error on '%s': %s", cmd, type(err).__name__)
             await self._invalidate_session_unlocked()
             return None
 
@@ -320,7 +325,7 @@ class ScpiPsuClient:
         return res is not None
 
     @asynccontextmanager
-    async def _restore_primary_channel_unlocked(self, restore: bool = True) -> AsyncIterator[None]:
+    async def _restore_primary_channel_unlocked(self, restore: bool = True) -> AsyncGenerator[None]:
         try:
             yield
         finally:
@@ -474,6 +479,8 @@ class ScpiPsuClient:
     async def _set_and_verify_float(
         self, set_cmd: str, get_cmd: str, fallback: float, channel: int | None = None
     ) -> float:
+        if not math.isfinite(fallback) or fallback < 0 or len(set_cmd) > 64:
+            raise ValueError("Setpoint must be finite and nonnegative")
         restore = channel is not None and channel != 1
         async with self._lock, self._restore_primary_channel_unlocked(restore=restore):
             if channel is not None and self.identity.channels > 1:
@@ -484,7 +491,7 @@ class ScpiPsuClient:
 
     async def _write_unlocked(self, cmd: str) -> None:
         if await self._query_unlocked(cmd, expect_reply=False) is None:
-            raise ConnectionError(f"Failed to send SCPI command {cmd!r} to {self.serial_url}")
+            raise ConnectionError(f"Failed to send SCPI command {cmd!r}")
 
     async def _write_channel_select_unlocked(self, channel: int) -> None:
         if self.identity.channels > 1:
@@ -551,11 +558,11 @@ class ScpiPsuClient:
             err = await self._query_unlocked("SYST:ERR?")
             if err is None:
                 return None
-            if re.fullmatch(r'(?:[+-]?\d+\s*,\s*(?:"[^"\r\n]*"|[^,\r\n]+)|0[xX][0-9a-fA-F]+)', err):
+            if len(err) <= 255 and re.fullmatch(
+                r'(?:[+-]?\d+\s*,\s*(?:"[^"\r\n]*"|[^,\r\n]+)|0[xX][0-9a-fA-F]+)', err
+            ):
                 return err
-            _LOGGER.warning(
-                "Unexpected reply to SYST:ERR?; discarding unsynchronized session: %r", err
-            )
+            _LOGGER.warning("Unexpected reply to SYST:ERR?; discarding unsynchronized session")
             await self._invalidate_session_unlocked()
             return None
 

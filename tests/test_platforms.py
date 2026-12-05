@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
@@ -63,9 +64,7 @@ def _setup_coordinator(
     return entry, coordinator
 
 
-async def _collect_entities(
-    platform_mod: object, hass: HomeAssistant, entry: MockConfigEntry
-) -> list:
+async def _collect_entities(platform_mod: Any, hass: HomeAssistant, entry: MockConfigEntry) -> list:
     added: list = []
     await platform_mod.async_setup_entry(hass, entry, added.extend)  # type: ignore[attr-defined]
     return added

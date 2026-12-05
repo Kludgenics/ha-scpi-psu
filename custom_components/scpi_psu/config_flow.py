@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 import probatio
@@ -32,6 +33,7 @@ from .const import (
     PROFILE_OWON,
     PROFILE_STANDARD,
     merged_entry_config,
+    serial_port_unique_id,
 )
 from .scpi_psu_client import PsuIdentity, ScpiPsuClient
 
@@ -88,7 +90,7 @@ async def _async_probe_psu(serial_url: str, baudrate: int) -> PsuIdentity:
     try:
         await client.connect()
         if not client.is_connected:
-            raise SerialException(f"Unable to establish serial connection to {serial_url}")
+            raise SerialException("Unable to establish serial connection")
         return await client.probe_identity()
     finally:
         await client.close()
@@ -100,8 +102,8 @@ async def _async_probe_with_errors(
     """Probe SCPI PSU identity, recording cannot_connect in errors on failure."""
     try:
         return await _async_probe_psu(serial_url, baudrate)
-    except (OSError, SerialException, TimeoutError) as err:
-        _LOGGER.warning("Failed to probe SCPI PSU at %s: %s", serial_url, err)
+    except (OSError, SerialException, TimeoutError, ValueError) as err:
+        _LOGGER.warning("Failed to probe SCPI PSU: %s", type(err).__name__)
         errors["base"] = "cannot_connect"
         return None
 
@@ -142,11 +144,10 @@ def _clean_optional_float(val: Any) -> float | None:
     """Convert optional selector value to positive float or None."""
     if val in (None, "", 0, 0.0):
         return None
-    try:
-        f = float(val)
-        return f if f > 0 else None
-    except TypeError, ValueError:
-        return None
+    f = float(val)
+    if not math.isfinite(f) or f < 0:
+        raise ValueError("Safety clamp must be finite and nonnegative")
+    return f
 
 
 class ScpiPsuConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -173,7 +174,7 @@ class ScpiPsuConfigFlow(ConfigFlow, domain=DOMAIN):
                 unique_key = (
                     f"{identity.manufacturer}_{identity.model}_{identity.serial_number}".lower()
                     if identity.serial_number
-                    else f"serialx_{self._serial_url}"
+                    else serial_port_unique_id(self._serial_url)
                 )
                 await self.async_set_unique_id(unique_key)
                 self._abort_if_unique_id_configured()
