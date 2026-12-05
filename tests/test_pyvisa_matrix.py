@@ -80,7 +80,7 @@ async def _collect(platform_mod: Any, hass: HomeAssistant, entry: MockConfigEntr
     return items
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 @pytest.mark.parametrize(
     (
         "resource_id",
@@ -231,7 +231,7 @@ async def test_ha_integration_compatibility_matrix(
         assert await async_unload_entry(hass, entry) is True
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_simulated_fault_trip_and_clear(hass: HomeAssistant) -> None:
     """Simulate an overvoltage/overcurrent trip and clear fault recovery cycle."""
     fault_active = False
@@ -298,7 +298,7 @@ async def test_simulated_fault_trip_and_clear(hass: HomeAssistant) -> None:
         assert await async_unload_entry(hass, entry) is True
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_simulated_power_blip_fault_and_reboot_auto_recovery(hass: HomeAssistant) -> None:
     """Document and verify complete cycle: misframed reply -> trip -> power cycle -> boot noise -> full recovery."""
     phase = 0

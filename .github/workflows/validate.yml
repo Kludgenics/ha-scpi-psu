@@ -19,19 +19,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python 3.14
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
           version: "latest"
 
+      - name: Set up Python 3.14
+        run: |
+          uv venv --clear --managed-python --python 3.14
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$GITHUB_WORKSPACE/.venv" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         run: |
-          uv pip install --system homeassistant pytest pytest-asyncio pytest-homeassistant-custom-component pyserial aiousbwatcher pytest-cov mypy bandit pyvisa pyvisa-sim -e packages/scpi_psu_client
+          python --version
+          uv pip install --python .venv/bin/python homeassistant pytest pytest-asyncio pytest-socket pytest-homeassistant-custom-component pyserial aiousbwatcher pytest-cov mypy bandit pyvisa pyvisa-sim -e packages/scpi_psu_client
 
       - name: Build integration and verify vendored client
         run: |
@@ -52,7 +54,8 @@ jobs:
 
       - name: Run Pytest Suite with Coverage
         run: |
-          pytest -v --cov=custom_components/scpi_psu --cov=packages/scpi_psu_client/scpi_psu_client --cov-report=
+          # Exercise the plugin order that previously blocked the simulator sockets.
+          pytest -p homeassistant -p socket -v --cov=custom_components/scpi_psu --cov=packages/scpi_psu_client/scpi_psu_client --cov-report=
           mv .coverage .coverage.test
           coverage combine
           coverage report --show-missing --fail-under=95

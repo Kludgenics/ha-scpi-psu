@@ -9,7 +9,7 @@ from .matrix import DEVICE_MATRIX, SIM_YAML
 from .sim_bridge import PyVisaSimTcpBridge
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 @pytest.mark.parametrize(
     (
         "resource_id",
