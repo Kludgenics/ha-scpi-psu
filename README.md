@@ -14,6 +14,10 @@ Built natively on Home Assistant's **`serialx`** async serial engine (`open_seri
 - **Remote TCP / RFC2217 serial bridges** (e.g., MikroTik `/port remote-access`, `ser2net`): `socket://host:port`, `rfc2217://host:port`
 - **ESPHome Serial Proxies**: `esphome://...`
 
+`socket://` and `rfc2217://` connections do not provide encryption or authentication.
+Anyone with access to the bridge may be able to change the power supply's output. Keep
+these bridges on a trusted, firewalled network or use a secure tunnel.
+
 ---
 
 ## Supported Hardware & Dialects

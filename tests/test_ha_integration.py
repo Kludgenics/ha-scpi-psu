@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.scpi_psu import (
+    _scan_remote_serial_ports,
     async_reload_entry,
     async_setup,
     async_setup_entry,
@@ -49,6 +50,35 @@ def mock_config_entry() -> MockConfigEntry:
         },
         entry_id="test_scpi_entry",
     )
+
+
+def test_scanner_does_not_publish_credentialed_uris(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_SERIAL_PORT: "esphome://host?password=secret"}
+    )
+    coordinator = ScpiPsuCoordinator(hass, entry)
+    hass.data[DOMAIN] = {"secret": coordinator}
+    assert not _scan_remote_serial_ports(hass)
+    coordinator.serial_url = "socket://user:secret@host:1234"
+    assert not _scan_remote_serial_ports(hass)
+    coordinator.serial_url = "socket://host:1234?password=secret"
+    assert not _scan_remote_serial_ports(hass)
+
+
+async def test_existing_credentialed_unique_id_is_migrated(hass: HomeAssistant) -> None:
+    url = "esphome://host?password=secret"
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SERIAL_PORT: url}, unique_id=f"serialx_{url}")
+    entry.add_to_hass(hass)
+    coordinator = MagicMock()
+    coordinator.async_config_entry_first_refresh = AsyncMock(side_effect=RuntimeError("test"))
+    coordinator.async_close = AsyncMock()
+    with (
+        patch("custom_components.scpi_psu.ScpiPsuCoordinator", return_value=coordinator),
+        pytest.raises(RuntimeError, match="test"),
+    ):
+        await async_setup_entry(hass, entry)
+    assert entry.unique_id is not None
+    assert "secret" not in entry.unique_id
 
 
 async def test_integration_setup_and_unload(
@@ -489,6 +519,10 @@ async def test_coordinator_control_methods_and_clamps(
     with mock_serial_responder(
         _responder, client_module="custom_components.scpi_psu.scpi_psu_client.client"
     ):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            with pytest.raises(ValueError, match="finite"):
+                await coordinator.async_set_voltage(invalid)
+        assert not sent_commands
         await coordinator.async_set_output(True)
         assert coordinator.data.ch1.output_enabled is True
         assert coordinator.data.ch1.voltage == 24.0

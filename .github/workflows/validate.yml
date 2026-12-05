@@ -15,14 +15,15 @@ permissions:
 jobs:
   lint-and-test:
     name: Lint & Test (Python 3.14)
-    runs-on: [self-hosted, Linux]
+    # Pull request code must never execute on persistent self-hosted runners.
+    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["self-hosted", "Linux"]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
         with:
-          version: "latest"
+          version: "0.12.10"
 
       - name: Set up Python 3.14
         run: |
@@ -33,7 +34,10 @@ jobs:
       - name: Install dependencies
         run: |
           python --version
-          uv pip install --python .venv/bin/python homeassistant pytest pytest-asyncio pytest-socket pytest-homeassistant-custom-component pyserial aiousbwatcher pytest-cov mypy bandit pyvisa pyvisa-sim -e packages/scpi_psu_client
+          uv pip install --python .venv/bin/python homeassistant pytest pytest-asyncio pytest-socket pytest-homeassistant-custom-component pyserial aiousbwatcher pytest-cov bandit==1.9.4 pre-commit pyvisa pyvisa-sim -e packages/scpi_psu_client
+
+      - name: Run pre-commit hooks
+        run: pre-commit run --all-files
 
       - name: Build integration and verify vendored client
         run: |
@@ -41,13 +45,13 @@ jobs:
           python scripts/build_integration.py
 
       - name: Run Ruff Linter
-        run: uvx ruff check .
+        run: uvx ruff@0.17.4 check .
 
       - name: Run Ruff Formatter Check
-        run: uvx ruff format --check .
+        run: uvx ruff@0.17.4 format --check .
 
-      - name: Run Mypy Type Checker
-        run: mypy custom_components/scpi_psu packages/scpi_psu_client/scpi_psu_client packages/scpi_psu_client/tests tests
+      - name: Run ty Type Checker
+        run: uvx ty@1.2.0 check custom_components/scpi_psu packages/scpi_psu_client/scpi_psu_client packages/scpi_psu_client/tests tests
 
       - name: Run Bandit Security Scanner
         run: bandit -r custom_components/scpi_psu -s B101,B110
@@ -64,11 +68,11 @@ jobs:
     name: Standalone client (Python 3.12)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
       - name: Install standalone client and test dependencies
         run: uv pip install --system -e 'packages/scpi_psu_client[test]'
       - name: Test without Home Assistant
@@ -79,15 +83,15 @@ jobs:
     name: Hassfest Validation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
   hacs:
     name: HACS Validation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hacs/action@main
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:
           category: integration
           ignore: brands

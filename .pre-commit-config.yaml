@@ -1,7 +1,7 @@
 # See https://pre-commit.com for more information
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: cef0300fd0fc4d2a87a85fa2093c6b283ea36f4b  # v5.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -11,7 +11,7 @@ repos:
       - id: check-merge-conflict
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.4
+    rev: c0f278f1254ccc8fb09676bcdb8d847e7db493e5  # v0.17.4
     hooks:
       - id: ruff
         args: [--fix]
@@ -19,16 +19,16 @@ repos:
 
   - repo: local
     hooks:
-      - id: mypy
-        name: mypy type check
-        entry: .venv/bin/mypy custom_components/scpi_psu packages/scpi_psu_client/scpi_psu_client packages/scpi_psu_client/tests tests
+      - id: ty
+        name: ty type check
+        entry: uvx ty@1.2.0 check custom_components/scpi_psu packages/scpi_psu_client/scpi_psu_client packages/scpi_psu_client/tests tests
         language: system
         types: [python]
         pass_filenames: false
 
       - id: bandit
         name: bandit security scan
-        entry: uvx bandit -r custom_components/scpi_psu -s B101,B110
+        entry: uvx bandit@1.9.4 -r custom_components/scpi_psu -s B101,B110
         language: system
         types: [python]
         pass_filenames: false

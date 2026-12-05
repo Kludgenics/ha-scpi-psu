@@ -12,6 +12,7 @@ from serialx import SerialException
 from custom_components.scpi_psu.config_flow import (
     ScpiPsuConfigFlow,
     ScpiPsuOptionsFlow,
+    _clean_optional_float,
 )
 from custom_components.scpi_psu.const import (
     CONF_BAUDRATE,
@@ -22,8 +23,21 @@ from custom_components.scpi_psu.const import (
     CONF_SERIAL_PORT,
     DOMAIN,
     PROFILE_AUTO,
+    serial_port_unique_id,
 )
 from custom_components.scpi_psu.scpi_psu_client.models import PsuIdentity
+
+
+def test_clamps_reject_nonfinite_values() -> None:
+    for value in (float("nan"), float("inf"), float("-inf")):
+        assert _clean_optional_float(value) is None
+
+
+def test_sensitive_serial_urls_are_hashed_in_unique_ids() -> None:
+    url = "esphome://host?noise_psk=private-key"
+    assert "private-key" not in serial_port_unique_id(url)
+    assert serial_port_unique_id(url) == serial_port_unique_id(url)
+    assert serial_port_unique_id("socket://host:1234") == "serialx_socket://host:1234"
 
 
 def _make_mock_client(

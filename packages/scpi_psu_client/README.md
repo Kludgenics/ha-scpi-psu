@@ -2,6 +2,10 @@
 
 An asynchronous Python client for programmable SCPI bench power supplies. It supports serial and network serial connections using `serialx`, including standard SCPI and OWON-compatible dialects.
 
+`socket://` and `rfc2217://` connections are unencrypted and unauthenticated. Restrict
+access to the serial bridge with a firewall or use a secure tunnel: anyone who can reach
+it may be able to control the power supply.
+
 ```python
 from scpi_psu_client import ScpiPsuClient
 

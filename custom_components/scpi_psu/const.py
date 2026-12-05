@@ -1,5 +1,6 @@
 """Constants for the SCPI Programmable Power Supply integration."""
 
+from hashlib import sha256
 from typing import TYPE_CHECKING, Any
 
 from .scpi_psu_client import DEFAULT_BAUDRATE, PROFILE_OWON, PROFILE_STANDARD
@@ -8,6 +9,14 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
 DOMAIN = "scpi_psu"
+
+
+def serial_port_unique_id(serial_url: str) -> str:
+    """Keep URI credentials out of Home Assistant's public unique IDs."""
+    if any(char in serial_url for char in "?@#"):
+        return f"serialx_{sha256(serial_url.encode()).hexdigest()}"
+    return f"serialx_{serial_url}"
+
 
 CONF_NAME = "name"
 CONF_SERIAL_PORT = "serial_port"
