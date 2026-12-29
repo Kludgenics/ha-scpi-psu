@@ -55,5 +55,29 @@
         }
       }
     }
+  },
+  "services": {
+    "sps_setting": {
+      "name": "Read or change an SPS5082X setting",
+      "description": "Admin only. Omit the value to read. Writes require output off. Returns the instrument readback.",
+      "fields": {
+        "entry_id": {
+          "name": "Power supply",
+          "description": "Select the SPS5082X config entry."
+        },
+        "setting": {
+          "name": "Setting",
+          "description": "Choose a named instrument setting."
+        },
+        "step": {
+          "name": "List step",
+          "description": "Only for individual list step fields, starting at 1."
+        },
+        "value": {
+          "name": "Value",
+          "description": "Leave unset to read. Check the returned value after writing."
+        }
+      }
+    }
   }
 }

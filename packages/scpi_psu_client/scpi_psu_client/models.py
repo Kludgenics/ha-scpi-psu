@@ -10,6 +10,7 @@ from dataclasses import fields as dataclass_fields
 DEFAULT_BAUDRATE = 115200
 DEFAULT_HW_SPECS: tuple[float, float, int] = (60.0, 10.0, 1)
 PROFILE_OWON = "owon"
+PROFILE_SPS5082X = "sps5082x"
 PROFILE_STANDARD = "standard"
 STATUS_ACTIVE = "Active"
 STATUS_STANDBY = "Standby / Output Off"
@@ -114,6 +115,7 @@ KNOWN_MODEL_SPECS: dict[str, tuple[float, float, int]] = {
     "P4603": (60.0, 3.0, 1),
     "P4305": (30.0, 5.0, 1),
     "ODP6062": (60.0, 6.0, 2),
+    "SPS5082X": (80.0, 30.0, 1),
     "SPD3303X": (32.0, 3.2, 3),
     "SPD3303X-E": (32.0, 3.2, 3),
     "SPD1168X": (16.0, 8.0, 1),
@@ -170,6 +172,9 @@ def parse_idn(raw_idn: str | None) -> PsuIdentity:
     has_dmm = model_upper.startswith("SPM")
 
     profile_key = PROFILE_OWON if is_owon else PROFILE_STANDARD
+
+    if model_upper == "SPS5082X":
+        profile_key = PROFILE_SPS5082X
 
     hw_v, hw_i, channels = KNOWN_MODEL_SPECS.get(model_upper, DEFAULT_HW_SPECS)
 

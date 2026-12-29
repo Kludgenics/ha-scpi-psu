@@ -654,3 +654,24 @@ async def test_failed_error_reset_publishes_unknown(
         await coordinator.async_reset_errors()
     unsubscribe()
     assert published == [None]
+
+
+async def test_sps_action(hass: HomeAssistant) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.scpi_psu.sps_service import register_sps_service
+
+    coord = MagicMock(effective_max_voltage=80, effective_max_current=30)
+    coord.client.sps_setting = AsyncMock(return_value="CV")
+    hass.data[DOMAIN] = {"psu": coord}
+    register_sps_service(hass)
+    data = {"entry_id": "psu", "setting": "priority"}
+    result = await hass.services.async_call(
+        DOMAIN, "sps_setting", data, blocking=True, return_response=True
+    )
+    assert result == {"setting": "priority", "readback": "CV"}
+    coord.effective_max_voltage = 12
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "sps_setting", dict(data, setting="list_enabled", value="1"), blocking=True
+        )

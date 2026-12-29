@@ -24,6 +24,10 @@ these bridges on a trusted, firewalled network or use a secure tunnel.
 
 The integration automatically detects the device profile from the IEEE 488.2 `*IDN?` string during setup:
 
+- **Siglent SPS5082X** (auto-detect via `*IDN?`): One channel, 80 V, 30 A, 720 W maximum.
+  Connect over LAN with `socket://<host>:5025` and leave the profile on Auto.
+  The instrument needs separate queries and the full `MEAS:POWER?` spelling.
+  Status shows CV or CC while enabled and standby while disabled.
 - **Standard SCPI / IEEE 488.2** (`standard` profile):
   - **Brands**: Rigol, Siglent, Keysight / Agilent, Rohde & Schwarz, B&K Precision, Korad / Tenma (with SCPI bridge).
   - **Models**: Rigol `DP832`, `DP832A`, `DP831A`, `DP711`, `DP712`; Siglent `SPD3303X`, `SPD3303X-E`, `SPD1168X`, `SPD1305X`; Keysight `E36311A`, `E36103B`, `E36105B`; Rohde & Schwarz `HMP4040`, `HMP2020`, etc.
@@ -40,6 +44,7 @@ The integration automatically detects the device profile from the IEEE 488.2 `*I
 | Manufacturer / Series | Example Models | Dialect Profile | Channels | Composite Telemetry (`MEAS:ALL:INFO?`) | Output Toggle (`OUTP`) | V / I Setpoints (`VOLT` / `CURR`) | OVP / OCP Protection Limits | Hardware Trip Flags | Multimeter / DMM | Sub-Device Hierarchy |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Rigol** | DP832, DP832A, DP831A, DP711 | `standard` | 1–3 | — (discrete) | ✅ | ✅ | ✅ (`VOLT:PROT`) | — | — | Chassis + Channels 1..N |
+| **Siglent** | SPS5082X | `sps5082x` (auto) | 1 | — (discrete) | ✅ | ✅ | ✅ (`VOLT:PROT`) | — | — | Single channel |
 | **Siglent** | SPD3303X, SPD1168X, SPD1305X | `standard` | 1–3 | — (discrete) | ✅ | ✅ | ✅ (`VOLT:PROT`) | — | — | Chassis + Channels 1..N |
 | **Keysight / Agilent** | E36311A, E36103B, E36105B | `standard` | 1–3 | — (discrete) | ✅ | ✅ | ✅ (`VOLT:PROT`) | — | ✅ (`MEAS:VOLT:DC?`) | Chassis + Channels 1..N |
 | **Rohde & Schwarz** | HMP4040, HMP2020 | `standard` | 2–4 | — (discrete) | ✅ | ✅ | ✅ (`VOLT:PROT`) | — | — | Chassis + Channels 1..N |
@@ -83,6 +88,75 @@ The integration automatically detects the device profile from the IEEE 488.2 `*I
 | **Sensors** | `Mode` | `sensor` | Operating mode: `Constant Voltage (CV)`, `Constant Current (CC)`, or `OFF` |
 
 ---
+
+## Siglent SPS5082X advanced settings
+
+Administrators can use `scpi_psu.sps_setting` for on-demand access to the settings
+below. Use Auto detection. Omit the value to read, or supply a quoted value to write
+and read back. For example, read the voltage of step 1 in a script:
+
+```yaml
+action: scpi_psu.sps_setting
+data:
+  entry_id: "<config entry ID>"
+  setting: list_voltage
+  step: 1
+response_variable: result
+```
+
+Add `value: "3.5"` to set this step to 3.5 V. Check `result.readback` for the actual
+instrument response. The instrument can reject or round a value. After a timeout check
+the front panel before retrying. Advanced writes require the output to be off.
+Use one-based step numbers only for indexed fields. Times are seconds, rates V/s or
+A/s, resistance ohms, voltage V and current A.
+
+Check stored sequences, protection thresholds and wiring before enabling list mode,
+external control or changing roles. Software setpoint clamps cannot constrain external
+signals or existing sequences. Network diagnostics are read-only. The standard trip
+flag queries are unsupported and are excluded from polling. The Clear Fault button
+sends `*CLS` and does not reset a latched protection circuit.
+
+| Setting | Values | Step required |
+| --- | --- | --- |
+| `alarm_sound` | ON / OFF / 1 / 0 | No |
+| `averaging` | LOW / MIDDLE / HIGH | No |
+| `channel_enabled` | ON / OFF / 1 / 0 | No |
+| `current_control` | LOCAL / EXT_V / EXT_R / EXT_R_MAX | No |
+| `current_fall_slope` | Nonnegative decimal | No |
+| `current_response` | FAST / SLOPE | No |
+| `current_rise_slope` | Nonnegative decimal | No |
+| `dhcp` | Read only | No |
+| `gateway` | Read only | No |
+| `gpib_address` | Read only | No |
+| `ip` | Read only | No |
+| `key_sound` | ON / OFF / 1 / 0 | No |
+| `lan_link` | Read only | No |
+| `list_current` | Nonnegative decimal | Yes |
+| `list_current_fall_slope` | Nonnegative decimal | Yes |
+| `list_current_rise_slope` | Nonnegative decimal | Yes |
+| `list_cycles` | Integer count | No |
+| `list_delay` | Nonnegative decimal | Yes |
+| `list_enabled` | ON / OFF / 1 / 0 | No |
+| `list_steps` | Integer count | No |
+| `list_voltage` | Nonnegative decimal | Yes |
+| `list_voltage_fall_slope` | Nonnegative decimal | Yes |
+| `list_voltage_rise_slope` | Nonnegative decimal | Yes |
+| `list_width` | Nonnegative decimal | Yes |
+| `load_control` | ON / OFF / 1 / 0 | No |
+| `local_output` | ON / OFF / 1 / 0 | No |
+| `mac` | Read only | No |
+| `mask` | Read only | No |
+| `ocp_enabled` | ON / OFF / 1 / 0 | No |
+| `off_delay` | Nonnegative decimal | No |
+| `on_delay` | Nonnegative decimal | No |
+| `priority` | CV / CC | No |
+| `resistance` | Nonnegative decimal | No |
+| `role` | M_INDEPEN / M_PAREL_1 / M_PAREL_2 / M_SERIES / S_PAREL / S_SERIES | No |
+| `slave_version` | Read only | No |
+| `voltage_control` | LOCAL / EXT_V / EXT_R / EXT_R_MAX | No |
+| `voltage_fall_slope` | Nonnegative decimal | No |
+| `voltage_response` | FAST / SLOPE | No |
+| `voltage_rise_slope` | Nonnegative decimal | No |
 
 ## Installation via HACS
 

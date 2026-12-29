@@ -300,3 +300,41 @@ async def test_malformed_register_reply_does_not_read_a_different_channel() -> N
             b"INST:NSEL 2\n",
             b"VOLT?;:CURR?\n",
         ]
+
+
+@pytest.mark.parametrize(
+    ("output", "mode", "expected"),
+    [
+        ("1", "CV", "Constant Voltage (CV)"),
+        ("1", "CC", "Constant Current (CC)"),
+        ("0", "CC", "Standby / Output Off"),
+        ("1", "unexpected", None),
+    ],
+)
+async def test_sps5082x_telemetry(output: str, mode: str, expected: str | None) -> None:
+    """Use separate queries and ignore stale regulation mode when off."""
+    from .serial_responder import mock_serial_responder
+
+    client = ScpiPsuClient(
+        "socket://127.0.0.1:5025",
+        initial_idn="Siglent Technologies,SPS5082X,TEST,3.1.1.9R2",
+        command_delay=0.0,
+        write_delay=0.0,
+    )
+    assert client.identity.channels == 1
+    assert client.identity.hw_max_voltage == 80
+    assert client.identity.hw_max_current == 30
+    replies = {
+        "MEAS:VOLT?": "3.0",
+        "MEAS:CURR?": "0.01",
+        "MEAS:POWER?": "0.031",
+        "MEAS:RUN:MODE? CH1": mode,
+        "OUTP?": output,
+    }
+    with mock_serial_responder(replies.__getitem__):
+        snap = await client.poll_telemetry()
+        assert snap is not None
+        assert snap.power == 0.031
+        assert snap.status_text == expected
+        assert snap.output_enabled is (output == "1")
+        await client.close()
