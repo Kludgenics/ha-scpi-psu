@@ -1,0 +1,59 @@
+sps_setting:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: scpi_psu
+    setting:
+      required: true
+      selector:
+        select:
+          options:
+            - "alarm_sound"
+            - "averaging"
+            - "current_control"
+            - "current_fall_slope"
+            - "current_response"
+            - "current_rise_slope"
+            - "dhcp"
+            - "gateway"
+            - "gpib_address"
+            - "ip"
+            - "key_sound"
+            - "lan_link"
+            - "list_current"
+            - "list_current_fall_slope"
+            - "list_current_rise_slope"
+            - "list_cycles"
+            - "list_delay"
+            - "list_enabled"
+            - "list_steps"
+            - "list_voltage"
+            - "list_voltage_fall_slope"
+            - "list_voltage_rise_slope"
+            - "list_width"
+            - "load_control"
+            - "local_output"
+            - "mac"
+            - "mask"
+            - "ocp_enabled"
+            - "off_delay"
+            - "on_delay"
+            - "channel_enabled"
+            - "priority"
+            - "resistance"
+            - "role"
+            - "slave_version"
+            - "voltage_control"
+            - "voltage_fall_slope"
+            - "voltage_response"
+            - "voltage_rise_slope"
+    step:
+      selector:
+        number:
+          min: 1
+          mode: box
+    value:
+      selector:
+        text:

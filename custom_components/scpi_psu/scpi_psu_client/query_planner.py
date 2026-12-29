@@ -122,7 +122,22 @@ class QueryPlanner:
             if FIELD_CURRENT in fields:
                 descs.append(_float_descriptor("MEAS:CURR?", FIELD_CURRENT, max_val=200.0))
             if FIELD_POWER in fields:
-                descs.append(_float_descriptor("MEAS:POW?", FIELD_POWER))
+                descs.append(_float_descriptor(prof.cmd_get_power, FIELD_POWER))
+
+            if FIELD_STATUS_TEXT in fields and prof.cmd_get_regulation:
+
+                def _parse_mode(raw: str | None) -> dict[str, Any]:
+                    modes = {"CV": "Constant Voltage (CV)", "CC": "Constant Current (CC)"}
+                    mode = modes.get((raw or "").strip().upper())
+                    return {FIELD_STATUS_TEXT: mode} if mode else {}
+
+                descs.append(
+                    QueryDescriptor(
+                        command=prof.cmd_get_regulation,
+                        fields=frozenset({FIELD_STATUS_TEXT}),
+                        parser=_parse_mode,
+                    )
+                )
 
             if FIELD_OUTPUT_ENABLED in fields or (
                 FIELD_STATUS_TEXT in fields and not prof.reports_status_in_telemetry
@@ -134,7 +149,10 @@ class QueryPlanner:
                     if st is None:
                         return {}
                     res: dict[str, Any] = {FIELD_OUTPUT_ENABLED: st}
-                    if not prof.reports_status_in_telemetry:
+                    # SPS5082X reports a mode even with the output disabled.
+                    if not prof.reports_status_in_telemetry and (
+                        not st or not prof.cmd_get_regulation
+                    ):
                         res[FIELD_STATUS_TEXT] = STATUS_ACTIVE if st else STATUS_STANDBY
                     return res
 

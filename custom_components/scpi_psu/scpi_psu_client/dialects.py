@@ -6,6 +6,7 @@ import contextlib
 
 from .models import (
     PROFILE_OWON,
+    PROFILE_SPS5082X,
     PROFILE_STANDARD,
     STATUS_ACTIVE,
     STATUS_STANDBY,
@@ -37,6 +38,8 @@ class ScpiProfile:
     """Base IEEE 488.2 / SCPI command formatting and dialect interface."""
 
     key: str
+    cmd_get_power = "MEAS:POW?"
+    cmd_get_regulation: str | None = None
     cmd_get_voltage_setpoint = "VOLT?"
     cmd_get_current_setpoint = "CURR?"
     cmd_get_voltage_limit: str
@@ -204,7 +207,19 @@ class StandardScpiProfile(ScpiProfile):
         return f"INST:NSEL {channel}"
 
 
+class Sps5082xProfile(StandardScpiProfile):
+    """Siglent SPS5082X concatenates compound replies without separators."""
+
+    key = PROFILE_SPS5082X
+    supports_compound_queries = False
+    cmd_get_power = "MEAS:POWER?"
+    cmd_get_regulation = "MEAS:RUN:MODE? CH1"
+    cmd_get_ovp_tripped = None
+    cmd_get_ocp_tripped = None
+
+
 PROFILES: dict[str, ScpiProfile] = {
     PROFILE_OWON: OwonScpiProfile(),
+    PROFILE_SPS5082X: Sps5082xProfile(),
     PROFILE_STANDARD: StandardScpiProfile(),
 }

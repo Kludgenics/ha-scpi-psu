@@ -12,9 +12,11 @@ from typing import Any
 
 from serialx import Parity, SerialException, StopBits, open_serial_connection
 
+from . import sps5082x
 from .dialects import PROFILES, ScpiProfile, parse_output_state
 from .models import (
     DEFAULT_BAUDRATE,
+    PROFILE_SPS5082X,
     PROFILE_STANDARD,
     PsuIdentity,
     TelemetrySnapshot,
@@ -558,6 +560,13 @@ class ScpiPsuClient:
             err = await self._query_unlocked("SYST:ERR?")
             if err is None:
                 return None
+            # Siglent can append the offending header as a third field.
+            if (
+                self.profile.key == PROFILE_SPS5082X
+                and re.fullmatch(r"[+-]?\d+,[^,\r\n]+,[^\r\n]+", err)
+                and len(err) <= 255
+            ):
+                return err
             if len(err) <= 255 and re.fullmatch(
                 r'(?:[+-]?\d+\s*,\s*(?:"[^"\r\n]*"|[^,\r\n]+)|0[xX][0-9a-fA-F]+)', err
             ):
@@ -650,3 +659,26 @@ class ScpiPsuClient:
     async def clear_faults(self) -> None:
         async with self._lock:
             await self._write_unlocked("*CLS")
+
+    async def sps_setting(
+        self, name: str, *, step: int | None = None, value: str | None = None
+    ) -> str:
+        """Read or write one SPS5082X register under the transport lock."""
+        write, query = sps5082x.commands(name, step, value)
+        async with self._lock:
+            if self.profile.key != PROFILE_SPS5082X:
+                raise ValueError("Requires the SPS5082X auto-detected profile")
+            if write:
+                actual = parse_idn(await self._query_unlocked("*IDN?"))
+                if (
+                    actual.profile_key != PROFILE_SPS5082X
+                    or actual.serial_number != self.identity.serial_number
+                ):
+                    raise ValueError("Instrument identity changed")
+                if await self._get_output_unlocked() is not False:
+                    raise ValueError("Turn output off before changing advanced settings")
+                await self._write_unlocked(write)
+            result = await self._query_unlocked(query)
+            if result is None:
+                raise ConnectionError(f"No readback for {name}")
+            return result

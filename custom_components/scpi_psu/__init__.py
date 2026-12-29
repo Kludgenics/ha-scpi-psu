@@ -17,6 +17,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, serial_port_unique_id
 from .coordinator import ScpiPsuCoordinator
+from .sps_service import register_sps_service
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
@@ -53,6 +54,7 @@ def _scan_remote_serial_ports(hass: HomeAssistant) -> Sequence[SerialDevice]:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the SCPI / SCPI PSU integration."""
     hass.data.setdefault(DOMAIN, {})
+    register_sps_service(hass)
     if "usb" in hass.config.components:
         async_register_serial_port_scanner(hass, _scan_remote_serial_ports)
     return True
